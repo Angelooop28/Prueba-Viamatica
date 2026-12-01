@@ -1,0 +1,59 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: isp-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-viamatica_isp}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      TZ: America/Guayaquil
+    ports:
+      - "5432:5432"
+    volumes:
+      - isp_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-viamatica_isp}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  backend:
+    build:
+      context: .
+      dockerfile: Backend/Dockerfile
+    container_name: isp-backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=${POSTGRES_DB:-viamatica_isp};Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD:-postgres}"
+      Security__Issuer: "Isp.API"
+      Security__Audience: "Isp.Client"
+      Security__SigningKey: "${JWT_SIGNING_KEY:-ViamaticaIsp2026_JwsSigningSecretKey_ProdReady_9876543210!}"
+      Security__EncryptionKey: "${JWT_ENCRYPTION_KEY:-ViamaticaIsp2026_JwePayloadEncryptionSecretKey_Aes256Hmac512_ProdReady!}"
+      Security__FieldEncryptionKey: "${FIELD_ENCRYPTION_KEY:-ViamaticaIsp2026_Aes256DatabasePiiEncryptionKey_BlindIndex!}"
+      Security__ExpirationMinutes: "480"
+      Security__BusinessTimeZone: "America/Guayaquil"
+      Cors__AllowedOrigins__0: "http://localhost:4200"
+    ports:
+      - "5000:8080"
+    volumes:
+      - isp_logs:/app/logs
+
+  frontend:
+    build:
+      context: ./Frontend
+      dockerfile: Dockerfile
+    container_name: isp-frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "4200:80"
+
+volumes:
+  isp_pgdata:
+  isp_logs:

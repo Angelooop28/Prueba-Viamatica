@@ -1,0 +1,686 @@
+{
+  "info": {
+    "_postman_id": "9f27b8d4-6120-4c95-9e7c-viamatica2026",
+    "name": "Viamatica ISP Management API (.NET 8 + JWE)",
+    "description": "Colección completa v2.1 para Autenticación (JWE), Usuarios, Menús dinámicos, Cajas y Concurrencia, Clientes, Catálogos, Servicios/Equipos, Turnos (PL/pgSQL), Atenciones, Contratos, Pagos y Reportes/Dashboard.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5000", "type": "string" },
+    { "key": "token", "value": "", "type": "string" }
+  ],
+  "auth": {
+    "type": "bearer",
+    "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+  },
+  "item": [
+    {
+      "name": "01. Auth & Seguridad (JWE)",
+      "item": [
+        {
+          "name": "Login - Admin (Guarda Token Automáticamente)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    const data = pm.response.json();",
+                  "    pm.collectionVariables.set('token', data.token);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"username\": \"admin2026\",\n  \"password\": \"Admin2026\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/auth/login", "host": ["{{baseUrl}}"], "path": ["api", "auth", "login"] }
+          }
+        },
+        {
+          "name": "Login - Gestor",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    pm.collectionVariables.set('token', pm.response.json().token);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"username\": \"gestor2026\",\n  \"password\": \"Gestor2026\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/auth/login", "host": ["{{baseUrl}}"], "path": ["api", "auth", "login"] }
+          }
+        },
+        {
+          "name": "Login - Cajero 001",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    pm.collectionVariables.set('token', pm.response.json().token);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"username\": \"cajero001\",\n  \"password\": \"Cajero2026\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/auth/login", "host": ["{{baseUrl}}"], "path": ["api", "auth", "login"] }
+          }
+        },
+        {
+          "name": "Login - Cajero 002",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    pm.collectionVariables.set('token', pm.response.json().token);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"username\": \"cajero002\",\n  \"password\": \"Cajero2026\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/auth/login", "host": ["{{baseUrl}}"], "path": ["api", "auth", "login"] }
+          }
+        },
+        {
+          "name": "Perfil Actual (Me)",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/auth/me", "host": ["{{baseUrl}}"], "path": ["api", "auth", "me"] }
+          }
+        },
+        {
+          "name": "Recuperar Contraseña",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"cajero001\",\n  \"identification\": \"0900000003\",\n  \"email\": \"cajero001@viamatica-isp.com\",\n  \"newPassword\": \"Cajero2027\",\n  \"confirmPassword\": \"Cajero2027\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/auth/recover-password", "host": ["{{baseUrl}}"], "path": ["api", "auth", "recover-password"] }
+          }
+        },
+        {
+          "name": "Logout (Libera Caja Activa)",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{baseUrl}}/api/auth/logout", "host": ["{{baseUrl}}"], "path": ["api", "auth", "logout"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "02. Usuarios & Aprobaciones",
+      "item": [
+        {
+          "name": "Listar Usuarios Paginado (Admin)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/users?page=1&pageSize=10",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "users"],
+              "query": [{ "key": "page", "value": "1" }, { "key": "pageSize", "value": "10" }]
+            }
+          }
+        },
+        {
+          "name": "Obtener Usuario por ID",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/users/2", "host": ["{{baseUrl}}"], "path": ["api", "users", "2"] }
+          }
+        },
+        {
+          "name": "Listar Pendientes Creados por Mí (Gestor)",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/users/my-pending", "host": ["{{baseUrl}}"], "path": ["api", "users", "my-pending"] }
+          }
+        },
+        {
+          "name": "Listar Cajeros Activos",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/users/cashiers", "host": ["{{baseUrl}}"], "path": ["api", "users", "cashiers"] }
+          }
+        },
+        {
+          "name": "Crear Usuario (ACT si Admin / PEN si Gestor)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"cajero005\",\n  \"email\": \"cajero005@viamatica-isp.com\",\n  \"identification\": \"0911223344\",\n  \"password\": \"Cajero2026\",\n  \"role\": \"CAJERO\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/users", "host": ["{{baseUrl}}"], "path": ["api", "users"] }
+          }
+        },
+        {
+          "name": "Aprobar Usuario Pendiente (Admin)",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{baseUrl}}/api/users/5/approve", "host": ["{{baseUrl}}"], "path": ["api", "users", "5", "approve"] }
+          }
+        },
+        {
+          "name": "Actualizar Usuario (Admin)",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"cajero005.actualizado@viamatica-isp.com\",\n  \"identification\": \"0911223344\",\n  \"role\": \"CAJERO\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/users/5", "host": ["{{baseUrl}}"], "path": ["api", "users", "5"] }
+          }
+        },
+        {
+          "name": "Cambiar Estado Usuario (ACT/INA/BLO)",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"statusId\": \"ACT\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/users/5/status", "host": ["{{baseUrl}}"], "path": ["api", "users", "5", "status"] }
+          }
+        },
+        {
+          "name": "Descargar Plantilla Carga Masiva Usuarios",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/users/bulk-template", "host": ["{{baseUrl}}"], "path": ["api", "users", "bulk-template"] }
+          }
+        },
+        {
+          "name": "Carga Masiva Usuarios (.xlsx / .csv)",
+          "request": {
+            "method": "POST",
+            "body": {
+              "mode": "formdata",
+              "formdata": [{ "key": "file", "type": "file", "src": "" }]
+            },
+            "url": { "raw": "{{baseUrl}}/api/users/bulk", "host": ["{{baseUrl}}"], "path": ["api", "users", "bulk"] }
+          }
+        },
+        {
+          "name": "Eliminar Usuario Lógico",
+          "request": {
+            "method": "DELETE",
+            "url": { "raw": "{{baseUrl}}/api/users/5", "host": ["{{baseUrl}}"], "path": ["api", "users", "5"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "03. Menús Dinámicos por Rol",
+      "item": [
+        {
+          "name": "Mi Menú por Rol Autenticado",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/menus/my-menu", "host": ["{{baseUrl}}"], "path": ["api", "menus", "my-menu"] }
+          }
+        },
+        {
+          "name": "Listar Todos los Menús (Admin)",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/menus", "host": ["{{baseUrl}}"], "path": ["api", "menus"] }
+          }
+        },
+        {
+          "name": "Crear Menú",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Auditoría\",\n  \"icon\": \"chart\",\n  \"route\": \"/dashboard\",\n  \"orderIndex\": 10,\n  \"roles\": [\"ADMIN\"]\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/menus", "host": ["{{baseUrl}}"], "path": ["api", "menus"] }
+          }
+        },
+        {
+          "name": "Actualizar Menú",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Auditoría General\",\n  \"icon\": \"chart\",\n  \"route\": \"/dashboard\",\n  \"orderIndex\": 10,\n  \"roles\": [\"ADMIN\"]\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/menus/7", "host": ["{{baseUrl}}"], "path": ["api", "menus", "7"] }
+          }
+        },
+        {
+          "name": "Eliminar Menú Lógico",
+          "request": {
+            "method": "DELETE",
+            "url": { "raw": "{{baseUrl}}/api/menus/7", "host": ["{{baseUrl}}"], "path": ["api", "menus", "7"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "04. Cajas & Concurrencia Atómica",
+      "item": [
+        {
+          "name": "Listar Cajas y Cajeros Asignados",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/cashes", "host": ["{{baseUrl}}"], "path": ["api", "cashes"] }
+          }
+        },
+        {
+          "name": "Mis Cajas Asignadas (Cajero)",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/cashes/my-cashes", "host": ["{{baseUrl}}"], "path": ["api", "cashes", "my-cashes"] }
+          }
+        },
+        {
+          "name": "Crear Caja",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"cashDescription\": \"Caja Express 03\",\n  \"active\": true\n}" },
+            "url": { "raw": "{{baseUrl}}/api/cashes", "host": ["{{baseUrl}}"], "path": ["api", "cashes"] }
+          }
+        },
+        {
+          "name": "Actualizar Caja",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"cashDescription\": \"Caja Express 03 Norte\",\n  \"active\": true\n}" },
+            "url": { "raw": "{{baseUrl}}/api/cashes/3", "host": ["{{baseUrl}}"], "path": ["api", "cashes", "3"] }
+          }
+        },
+        {
+          "name": "Asignar Cajero a Caja (Máx 2)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"userId\": 3\n}" },
+            "url": { "raw": "{{baseUrl}}/api/cashes/2/cashiers", "host": ["{{baseUrl}}"], "path": ["api", "cashes", "2", "cashiers"] }
+          }
+        },
+        {
+          "name": "Desasignar Cajero de Caja",
+          "request": {
+            "method": "DELETE",
+            "url": { "raw": "{{baseUrl}}/api/cashes/2/cashiers/3", "host": ["{{baseUrl}}"], "path": ["api", "cashes", "2", "cashiers", "3"] }
+          }
+        },
+        {
+          "name": "Abrir Caja (409 Conflict si otro cajero la tiene abierta)",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{baseUrl}}/api/cashes/1/open", "host": ["{{baseUrl}}"], "path": ["api", "cashes", "1", "open"] }
+          }
+        },
+        {
+          "name": "Cerrar Caja",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{baseUrl}}/api/cashes/1/close", "host": ["{{baseUrl}}"], "path": ["api", "cashes", "1", "close"] }
+          }
+        },
+        {
+          "name": "Eliminar Caja Lógica",
+          "request": {
+            "method": "DELETE",
+            "url": { "raw": "{{baseUrl}}/api/cashes/3", "host": ["{{baseUrl}}"], "path": ["api", "cashes", "3"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "05. Clientes & Carga Masiva",
+      "item": [
+        {
+          "name": "Listar Clientes Paginado",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/clients?page=1&pageSize=10",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "clients"],
+              "query": [{ "key": "page", "value": "1" }, { "key": "pageSize", "value": "10" }]
+            }
+          }
+        },
+        {
+          "name": "Buscar Cliente por Identificación",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/clients/by-identification/0918273645", "host": ["{{baseUrl}}"], "path": ["api", "clients", "by-identification", "0918273645"] }
+          }
+        },
+        {
+          "name": "Crear Cliente",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Roberto\",\n  \"lastname\": \"Mendoza\",\n  \"identification\": \"0922334455\",\n  \"email\": \"roberto.mendoza@correo.ec\",\n  \"phoneNumber\": \"0991122334\",\n  \"address\": \"Av. 9 de Octubre 420 y Chile\",\n  \"referenceAddress\": \"Edificio empresarial frente al banco\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/clients", "host": ["{{baseUrl}}"], "path": ["api", "clients"] }
+          }
+        },
+        {
+          "name": "Actualizar Cliente",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Roberto Carlos\",\n  \"lastname\": \"Mendoza\",\n  \"identification\": \"0922334455\",\n  \"email\": \"roberto.mendoza@correo.ec\",\n  \"phoneNumber\": \"0991122334\",\n  \"address\": \"Av. 9 de Octubre 420 y Chile, Piso 3\",\n  \"referenceAddress\": \"Edificio empresarial frente al banco\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/clients/2", "host": ["{{baseUrl}}"], "path": ["api", "clients", "2"] }
+          }
+        },
+        {
+          "name": "Cambiar Estado Cliente",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"isActive\": true\n}" },
+            "url": { "raw": "{{baseUrl}}/api/clients/2/status", "host": ["{{baseUrl}}"], "path": ["api", "clients", "2", "status"] }
+          }
+        },
+        {
+          "name": "Descargar Plantilla Clientes",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/clients/bulk-template", "host": ["{{baseUrl}}"], "path": ["api", "clients", "bulk-template"] }
+          }
+        },
+        {
+          "name": "Carga Masiva Clientes (.xlsx / .csv)",
+          "request": {
+            "method": "POST",
+            "body": { "mode": "formdata", "formdata": [{ "key": "file", "type": "file", "src": "" }] },
+            "url": { "raw": "{{baseUrl}}/api/clients/bulk", "host": ["{{baseUrl}}"], "path": ["api", "clients", "bulk"] }
+          }
+        },
+        {
+          "name": "Eliminar Cliente Lógico",
+          "request": {
+            "method": "DELETE",
+            "url": { "raw": "{{baseUrl}}/api/clients/2", "host": ["{{baseUrl}}"], "path": ["api", "clients", "2"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "06. Servicios, Equipos & Catálogos",
+      "item": [
+        {
+          "name": "Listar Servicios e Incluir Equipos",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/services", "host": ["{{baseUrl}}"], "path": ["api", "services"] }
+          }
+        },
+        {
+          "name": "Crear Servicio con Equipos",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"serviceName\": \"Fibra Gamer 1000 Mbps\",\n  \"serviceDescription\": \"Plan gigabit dedicado simétrico\",\n  \"speedMbps\": 1000,\n  \"price\": 69.99,\n  \"devices\": [\"ONT Wi-Fi 7 10G\", \"Router Mesh Tri-Band\"]\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/services", "host": ["{{baseUrl}}"], "path": ["api", "services"] }
+          }
+        },
+        {
+          "name": "Actualizar Servicio",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"serviceName\": \"Fibra Gamer 1000 Mbps\",\n  \"serviceDescription\": \"Plan gigabit dedicado simétrico actualizado\",\n  \"speedMbps\": 1000,\n  \"price\": 64.99,\n  \"devices\": [\"ONT Wi-Fi 7 10G\"]\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/services/4", "host": ["{{baseUrl}}"], "path": ["api", "services", "4"] }
+          }
+        },
+        {
+          "name": "Eliminar Servicio Lógico",
+          "request": {
+            "method": "DELETE",
+            "url": { "raw": "{{baseUrl}}/api/services/4", "host": ["{{baseUrl}}"], "path": ["api", "services", "4"] }
+          }
+        },
+        {
+          "name": "Listar Formas de Pago",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/payment-methods", "host": ["{{baseUrl}}"], "path": ["api", "payment-methods"] }
+          }
+        },
+        {
+          "name": "Crear Forma de Pago",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"description\": \"Débito Automático Bancario\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/payment-methods", "host": ["{{baseUrl}}"], "path": ["api", "payment-methods"] }
+          }
+        },
+        {
+          "name": "Listar Tipos de Atención",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/attention-types", "host": ["{{baseUrl}}"], "path": ["api", "attention-types"] }
+          }
+        },
+        {
+          "name": "Crear Tipo de Atención",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"attentionTypeId\": \"ST\",\n  \"description\": \"Soporte Técnico Presencial\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/attention-types", "host": ["{{baseUrl}}"], "path": ["api", "attention-types"] }
+          }
+        },
+        {
+          "name": "Catálogo Roles",
+          "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/api/catalogs/roles", "host": ["{{baseUrl}}"], "path": ["api", "catalogs", "roles"] } }
+        },
+        {
+          "name": "Catálogo Estados de Usuario",
+          "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/api/catalogs/user-statuses", "host": ["{{baseUrl}}"], "path": ["api", "catalogs", "user-statuses"] } }
+        },
+        {
+          "name": "Catálogo Estados de Contrato",
+          "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/api/catalogs/contract-statuses", "host": ["{{baseUrl}}"], "path": ["api", "catalogs", "contract-statuses"] } }
+        }
+      ]
+    },
+    {
+      "name": "07. Turnos (PL/pgSQL) & Atenciones",
+      "item": [
+        {
+          "name": "Generar Turno Secuencial Atómico (fn_generate_next_turn)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"cashId\": 1,\n  \"attentionTypeId\": \"AC\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/turns", "host": ["{{baseUrl}}"], "path": ["api", "turns"] }
+          }
+        },
+        {
+          "name": "Listar Turnos Paginado",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/turns?page=1&pageSize=10", "host": ["{{baseUrl}}"], "path": ["api", "turns"], "query": [{ "key": "page", "value": "1" }, { "key": "pageSize", "value": "10" }] }
+          }
+        },
+        {
+          "name": "Cola de Turnos de Mi Caja Abierta (Cajero)",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/turns/queue", "host": ["{{baseUrl}}"], "path": ["api", "turns", "queue"] }
+          }
+        },
+        {
+          "name": "Iniciar Atención de Turno (Cajero)",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{baseUrl}}/api/turns/1/start", "host": ["{{baseUrl}}"], "path": ["api", "turns", "1", "start"] }
+          }
+        },
+        {
+          "name": "Finalizar Turno como Atendido (Cajero)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"clientId\": 1,\n  \"notes\": \"Contratación y pago inicial completados.\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/turns/1/complete", "host": ["{{baseUrl}}"], "path": ["api", "turns", "1", "complete"] }
+          }
+        },
+        {
+          "name": "Cancelar Turno",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{baseUrl}}/api/turns/1/cancel", "host": ["{{baseUrl}}"], "path": ["api", "turns", "1", "cancel"] }
+          }
+        },
+        {
+          "name": "Listar Atenciones",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/attentions?page=1&pageSize=10", "host": ["{{baseUrl}}"], "path": ["api", "attentions"], "query": [{ "key": "page", "value": "1" }, { "key": "pageSize", "value": "10" }] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "08. Contratos & Pagos (Procesos de Caja)",
+      "item": [
+        {
+          "name": "Listar Contratos",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/contracts?page=1&pageSize=10", "host": ["{{baseUrl}}"], "path": ["api", "contracts"], "query": [{ "key": "page", "value": "1" }, { "key": "pageSize", "value": "10" }] }
+          }
+        },
+        {
+          "name": "Contratar Servicio Internet (-> VIG)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"client\": {\n    \"name\": \"Lucía\",\n    \"lastname\": \"Paredes\",\n    \"identification\": \"0933445566\",\n    \"email\": \"lucia.paredes@cliente.ec\",\n    \"phoneNumber\": \"0987654321\",\n    \"address\": \"Cdla. Alborada Etapa 8 Mz 812 Villa 4\",\n    \"referenceAddress\": \"Diagonal al parque principal de la etapa\"\n  },\n  \"serviceId\": 1,\n  \"methodPaymentId\": 1\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/contracts", "host": ["{{baseUrl}}"], "path": ["api", "contracts"] }
+          }
+        },
+        {
+          "name": "Cambio de Servicio (Actual -> SUS, Nuevo -> REN con misma fecha fin)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"serviceId\": 2\n}" },
+            "url": { "raw": "{{baseUrl}}/api/contracts/1/change-service", "host": ["{{baseUrl}}"], "path": ["api", "contracts", "1", "change-service"] }
+          }
+        },
+        {
+          "name": "Cambiar Forma de Pago del Contrato",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"methodPaymentId\": 2\n}" },
+            "url": { "raw": "{{baseUrl}}/api/contracts/1/payment-method", "host": ["{{baseUrl}}"], "path": ["api", "contracts", "1", "payment-method"] }
+          }
+        },
+        {
+          "name": "Cancelar Contrato (-> CAN y end_date = ahora)",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{baseUrl}}/api/contracts/1/cancel", "host": ["{{baseUrl}}"], "path": ["api", "contracts", "1", "cancel"] }
+          }
+        },
+        {
+          "name": "Registrar Pago de Contrato",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"contractId\": 1,\n  \"amount\": 22.99\n}" },
+            "url": { "raw": "{{baseUrl}}/api/payments", "host": ["{{baseUrl}}"], "path": ["api", "payments"] }
+          }
+        },
+        {
+          "name": "Listar Pagos",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/payments?page=1&pageSize=10", "host": ["{{baseUrl}}"], "path": ["api", "payments"], "query": [{ "key": "page", "value": "1" }, { "key": "pageSize", "value": "10" }] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "09. Bienvenida & Dashboard Analítico (PL/pgSQL)",
+      "item": [
+        {
+          "name": "Resumen Bienvenida por Rol (fn_get_welcome_summary)",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/reports/welcome", "host": ["{{baseUrl}}"], "path": ["api", "reports", "welcome"] }
+          }
+        },
+        {
+          "name": "Dashboard Analítico Admin (fn_get_admin_dashboard_metrics)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/reports/dashboard?startDate=2026-11-01&endDate=2026-11-30",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "reports", "dashboard"],
+              "query": [
+                { "key": "startDate", "value": "2026-11-01" },
+                { "key": "endDate", "value": "2026-11-30" }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

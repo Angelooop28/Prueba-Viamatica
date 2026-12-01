@@ -1,0 +1,163 @@
+<div class="min-h-screen flex flex-col justify-between bg-slate-50 dark:bg-slate-900 px-4 py-6 sm:px-6 lg:px-8">
+  <div class="flex items-center justify-between max-w-6xl w-full mx-auto">
+    <div class="flex items-center gap-2.5">
+      <div class="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-600 text-white font-bold text-sm shadow-sm">
+        ISP
+      </div>
+      <span class="text-sm font-bold text-slate-900 dark:text-white">Viamatica Net</span>
+    </div>
+    <button
+      type="button"
+      (click)="theme.toggle()"
+      class="isp-btn-secondary !px-3 !py-1.5 !text-xs">
+      <span>{{ (theme.mode$ | async) === 'dark' ? 'Modo claro' : 'Modo oscuro' }}</span>
+    </button>
+  </div>
+
+  <div class="mx-auto w-full max-w-md my-8">
+    <div class="isp-card p-6 sm:p-8 shadow-md">
+      <div class="mb-6">
+        <span class="isp-badge-blue">Plataforma Operativa ISP</span>
+        <h1 class="mt-3 text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+          Iniciar sesión
+        </h1>
+        <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
+          Ingrese sus credenciales para gestionar cajas, turnos y contratos.
+        </p>
+      </div>
+
+      <form [formGroup]="loginForm" (ngSubmit)="submitLogin()" novalidate class="space-y-4">
+        <div>
+          <label class="isp-label" for="username">Usuario</label>
+          <input
+            id="username"
+            type="text"
+            formControlName="username"
+            autocomplete="username"
+            placeholder="Ej. admin2026"
+            class="isp-input" />
+          <p
+            *ngIf="loginForm.controls.username.touched && loginForm.controls.username.invalid"
+            class="mt-1 text-xs text-red-600 dark:text-red-400">
+            Ingrese un usuario válido (entre 4 y 20 caracteres).
+          </p>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label class="isp-label !mb-0" for="password">Contraseña</label>
+            <button
+              type="button"
+              (click)="openRecover()"
+              class="text-xs font-medium text-blue-600 hover:text-blue-700 dark:text-blue-400">
+              ¿Olvidó su contraseña?
+            </button>
+          </div>
+          <div class="relative">
+            <input
+              id="password"
+              [type]="showPassword ? 'text' : 'password'"
+              formControlName="password"
+              autocomplete="current-password"
+              placeholder="••••••••"
+              class="isp-input pr-16" />
+            <button
+              type="button"
+              (click)="showPassword = !showPassword"
+              class="absolute inset-y-0 right-2 my-auto h-7 rounded px-2 text-xs font-medium text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200">
+              {{ showPassword ? 'Ocultar' : 'Ver' }}
+            </button>
+          </div>
+          <p
+            *ngIf="loginForm.controls.password.touched && loginForm.controls.password.invalid"
+            class="mt-1 text-xs text-red-600 dark:text-red-400">
+            Ingrese su contraseña (mínimo 6 caracteres).
+          </p>
+        </div>
+
+        <button type="submit" class="isp-btn-primary w-full !py-2.5">
+          Ingresar al sistema
+        </button>
+      </form>
+
+      <div class="mt-6 border-t border-slate-200 dark:border-slate-700 pt-5">
+        <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-2.5">
+          Accesos rápidos de demostración
+        </p>
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" (click)="fillDemo('admin2026', 'Admin2026')" class="isp-btn-secondary !py-1.5 !px-2.5 !text-xs justify-start">
+            <span class="h-2 w-2 rounded-full bg-blue-600"></span> Admin (admin2026)
+          </button>
+          <button type="button" (click)="fillDemo('gestor2026', 'Gestor2026')" class="isp-btn-secondary !py-1.5 !px-2.5 !text-xs justify-start">
+            <span class="h-2 w-2 rounded-full bg-amber-600"></span> Gestor (gestor2026)
+          </button>
+          <button type="button" (click)="fillDemo('cajero001', 'Cajero2026')" class="isp-btn-secondary !py-1.5 !px-2.5 !text-xs justify-start">
+            <span class="h-2 w-2 rounded-full bg-emerald-600"></span> Cajero 1 (cajero001)
+          </button>
+          <button type="button" (click)="fillDemo('cajero002', 'Cajero2026')" class="isp-btn-secondary !py-1.5 !px-2.5 !text-xs justify-start">
+            <span class="h-2 w-2 rounded-full bg-emerald-600"></span> Cajero 2 (cajero002)
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <p class="text-center text-xs text-slate-400 dark:text-slate-500">
+    Seguridad activa: Tokens JWE cifrados (AES-256) y bloqueo automático tras 3 intentos fallidos.
+  </p>
+</div>
+
+<app-modal
+  [open]="recoverModalOpen"
+  title="Recuperar contraseña"
+  subtitle="Verifique su identidad registrada para establecer una nueva clave y desbloquear su cuenta."
+  (closed)="recoverModalOpen = false">
+  <form [formGroup]="recoverForm" (ngSubmit)="submitRecover()" novalidate class="space-y-4">
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div>
+        <label class="isp-label">Usuario</label>
+        <input type="text" formControlName="username" class="isp-input" placeholder="Ej. cajero001" />
+        <p *ngIf="recoverForm.controls.username.touched && recoverForm.controls.username.invalid" class="mt-1 text-xs text-red-600 dark:text-red-400">
+          Usuario obligatorio.
+        </p>
+      </div>
+      <div>
+        <label class="isp-label">Identificación</label>
+        <input type="text" formControlName="identification" class="isp-input" placeholder="10 a 13 dígitos" maxlength="13" />
+        <p *ngIf="recoverForm.controls.identification.touched && recoverForm.controls.identification.invalid" class="mt-1 text-xs text-red-600 dark:text-red-400">
+          10 a 13 dígitos numéricos.
+        </p>
+      </div>
+    </div>
+
+    <div>
+      <label class="isp-label">Correo electrónico registrado</label>
+      <input type="email" formControlName="email" class="isp-input" placeholder="usuario@viamatica-isp.com" />
+      <p *ngIf="recoverForm.controls.email.touched && recoverForm.controls.email.invalid" class="mt-1 text-xs text-red-600 dark:text-red-400">
+        Ingrese un correo electrónico válido.
+      </p>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div>
+        <label class="isp-label">Nueva contraseña</label>
+        <input type="password" formControlName="newPassword" class="isp-input" placeholder="8-30 car., 1 mayús., 1 núm." />
+        <p *ngIf="recoverForm.controls.newPassword.touched && recoverForm.controls.newPassword.invalid" class="mt-1 text-xs text-red-600 dark:text-red-400">
+          8-30 caracteres, al menos 1 mayúscula y 1 número.
+        </p>
+      </div>
+      <div>
+        <label class="isp-label">Confirmar contraseña</label>
+        <input type="password" formControlName="confirmPassword" class="isp-input" placeholder="Repita la contraseña" />
+        <p *ngIf="recoverForm.controls.confirmPassword.touched && recoverForm.hasError('mismatch')" class="mt-1 text-xs text-red-600 dark:text-red-400">
+          Las contraseñas no coinciden.
+        </p>
+      </div>
+    </div>
+
+    <div class="flex justify-end gap-2.5 pt-2">
+      <button type="button" (click)="recoverModalOpen = false" class="isp-btn-secondary">Cancelar</button>
+      <button type="submit" class="isp-btn-primary">Actualizar contraseña</button>
+    </div>
+  </form>
+</app-modal>

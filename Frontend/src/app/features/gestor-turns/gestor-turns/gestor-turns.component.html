@@ -1,0 +1,294 @@
+<div class="space-y-6">
+  <div class="isp-card p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+    <div>
+      <span class="isp-badge-blue">Módulo Gestor</span>
+      <h1 class="mt-2 text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+        Asignación de Cajas, Turnos y Altas
+      </h1>
+      <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
+        Asigne hasta 2 cajeros por caja, emita turnos secuenciales atómicos y registre usuarios sujetos a aprobación.
+      </p>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2.5">
+      <button type="button" (click)="openNewCashModal()" class="isp-btn-secondary">
+        + Nueva caja
+      </button>
+      <button type="button" (click)="openPendingUserModal()" class="isp-btn-primary">
+        + Solicitar alta de usuario
+      </button>
+    </div>
+  </div>
+
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+    <div class="lg:col-span-5 isp-card p-6 space-y-5">
+      <div>
+        <h2 class="text-base font-semibold text-slate-900 dark:text-white">Emitir nuevo turno</h2>
+        <p class="text-xs text-slate-500 dark:text-slate-400">
+          Genera código único de 6 caracteres (ej. AC0001, PS0001) mediante función PL/pgSQL.
+        </p>
+      </div>
+
+      <form [formGroup]="turnForm" (ngSubmit)="submitTurn()" class="space-y-4">
+        <div>
+          <label class="isp-label">Caja de destino</label>
+          <select formControlName="cashId" class="isp-input">
+            <option *ngFor="let c of cashes" [ngValue]="c.cashId" [disabled]="!c.active || c.cashiers.length === 0">
+              {{ c.cashDescription }} ({{ c.cashiers.length }}/2 cajeros{{ c.activeUsername ? ' · Operando: ' + c.activeUsername : '' }})
+            </option>
+          </select>
+        </div>
+
+        <div>
+          <label class="isp-label">Tipo de atención</label>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <label
+              *ngFor="let t of attentionTypes"
+              class="flex cursor-pointer items-start gap-2.5 rounded-lg border p-3 transition"
+              [ngClass]="turnForm.controls.attentionTypeId.value === t.attentionTypeId
+                ? 'border-blue-600 bg-blue-50/70 dark:bg-blue-950/40'
+                : 'border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'">
+              <input
+                type="radio"
+                formControlName="attentionTypeId"
+                [value]="t.attentionTypeId"
+                class="mt-0.5 text-blue-600 focus:ring-blue-600" />
+              <div class="min-w-0">
+                <span class="block text-xs font-bold text-slate-900 dark:text-white">{{ t.attentionTypeId }}</span>
+                <span class="block text-[11px] text-slate-500 dark:text-slate-400 leading-snug">{{ t.description }}</span>
+              </div>
+            </label>
+          </div>
+        </div>
+
+        <button type="submit" class="isp-btn-primary w-full !py-2.5">
+          Generar turno ahora
+        </button>
+      </form>
+
+      <div
+        *ngIf="lastGeneratedTurn as ticket"
+        class="rounded-xl border border-blue-200 dark:border-blue-800 bg-blue-50/60 dark:bg-blue-950/40 p-4 flex items-center justify-between">
+        <div>
+          <p class="text-[11px] font-semibold uppercase tracking-wider text-blue-700 dark:text-blue-300">
+            Último turno emitido
+          </p>
+          <p class="mt-0.5 text-2xl font-extrabold tracking-wider text-blue-700 dark:text-blue-300">
+            {{ ticket.description }}
+          </p>
+          <p class="text-xs text-slate-600 dark:text-slate-300">
+            {{ ticket.cashDescription }} · {{ ticket.attentionTypeDescription }}
+          </p>
+        </div>
+        <span class="isp-badge-amber">PENDIENTE</span>
+      </div>
+    </div>
+
+    <div class="lg:col-span-7 space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="text-base font-semibold text-slate-900 dark:text-white">
+          Cajas y cajeros asignados (máx. 2 por caja)
+        </h2>
+        <span class="text-xs text-slate-500 dark:text-slate-400"> Exclusividad activa por apertura</span>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div *ngFor="let c of cashes" class="isp-card p-5 flex flex-col justify-between gap-4">
+          <div>
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <h3 class="text-sm font-semibold text-slate-900 dark:text-white">{{ c.cashDescription }}</h3>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Cupo: {{ c.cashiers.length }} / 2 cajeros</p>
+              </div>
+              <span *ngIf="c.activeUsername" class="isp-badge-green">En uso: {{ c.activeUsername }}</span>
+              <span *ngIf="!c.activeUsername" class="isp-badge-slate">Libre</span>
+            </div>
+
+            <div class="mt-4 space-y-2">
+              <div *ngIf="c.cashiers.length === 0" class="rounded-lg border border-dashed border-slate-200 dark:border-slate-700 px-3 py-3 text-center text-xs text-slate-400">
+                Sin cajeros asignados
+              </div>
+
+              <div
+                *ngFor="let ca of c.cashiers"
+                class="flex items-center justify-between rounded-lg bg-slate-50 dark:bg-slate-900/70 px-3 py-2 text-xs">
+                <div class="flex items-center gap-2">
+                  <span
+                    class="h-2 w-2 rounded-full"
+                    [ngClass]="c.activeUserId === ca.userId ? 'bg-emerald-500' : 'bg-slate-400'"></span>
+                  <span class="font-medium text-slate-800 dark:text-slate-200">{{ ca.username }}</span>
+                </div>
+                <button
+                  type="button"
+                  (click)="unassignCashier(c, ca.userId)"
+                  class="text-red-600 hover:text-red-700 dark:text-red-400 font-medium">
+                  Quitar
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div *ngIf="c.cashiers.length < 2" class="flex items-center gap-2 pt-2 border-t border-slate-100 dark:border-slate-700/60">
+            <select
+              [(ngModel)]="selectedCashierByCash[c.cashId]"
+              class="isp-input !py-1.5 !text-xs">
+              <option [ngValue]="0">Seleccionar cajero...</option>
+              <option *ngFor="let u of availableCashiersFor(c)" [ngValue]="u.userId">
+                {{ u.username }}
+              </option>
+            </select>
+            <button
+              type="button"
+              (click)="assignCashier(c)"
+              class="isp-btn-secondary !py-1.5 !px-3 !text-xs shrink-0">
+              Asignar
+            </button>
+          </div>
+
+          <p *ngIf="c.cashiers.length >= 2" class="text-[11px] text-amber-600 dark:text-amber-400 pt-2 border-t border-slate-100 dark:border-slate-700/60">
+            Cupo completo (2/2). Los 2 cajeros no pueden operar la caja simultáneamente.
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="isp-card overflow-hidden">
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-slate-200 dark:border-slate-700 px-6 py-4">
+      <div>
+        <h2 class="text-base font-semibold text-slate-900 dark:text-white">Turnos registrados</h2>
+        <p class="text-xs text-slate-500 dark:text-slate-400">Seguimiento en vivo por fecha y caja</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2.5">
+        <input
+          type="date"
+          [(ngModel)]="turnDateFilter"
+          (ngModelChange)="turnsPage = 1; loadTurns()"
+          class="isp-input !w-auto !py-1.5 !text-xs" />
+        <select
+          [(ngModel)]="turnCashFilter"
+          (ngModelChange)="turnsPage = 1; loadTurns()"
+          class="isp-input !w-auto !py-1.5 !text-xs">
+          <option [ngValue]="0">Todas las cajas</option>
+          <option *ngFor="let c of cashes" [ngValue]="c.cashId">{{ c.cashDescription }}</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="overflow-x-auto">
+      <table class="min-w-full">
+        <thead>
+          <tr>
+            <th class="isp-th">Código</th>
+            <th class="isp-th">Tipo</th>
+            <th class="isp-th">Caja</th>
+            <th class="isp-th">Hora</th>
+            <th class="isp-th">Atendido por</th>
+            <th class="isp-th">Estado</th>
+            <th class="isp-th text-right">Acción</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngIf="turns.length === 0">
+            <td colspan="7" class="px-6 py-8 text-center text-sm text-slate-500 dark:text-slate-400">
+              No hay turnos registrados para el filtro seleccionado.
+            </td>
+          </tr>
+          <tr *ngFor="let t of turns">
+            <td class="isp-td font-mono font-bold text-blue-600 dark:text-blue-400">{{ t.description }}</td>
+            <td class="isp-td">{{ t.attentionTypeDescription }}</td>
+            <td class="isp-td">{{ t.cashDescription }}</td>
+            <td class="isp-td">{{ t.turnDate | date: 'dd/MM HH:mm' }}</td>
+            <td class="isp-td">{{ t.attendedByUsername || '—' }}</td>
+            <td class="isp-td"><span [ngClass]="t.statusId | statusBadge">{{ t.statusDescription }}</span></td>
+            <td class="isp-td text-right">
+              <button
+                *ngIf="t.statusId === 'PEN'"
+                type="button"
+                (click)="cancelTurn(t)"
+                class="isp-btn-danger !px-2.5 !py-1 !text-xs">
+                Cancelar
+              </button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <app-pagination
+      [page]="turnsPage"
+      [pageSize]="turnsPageSize"
+      [totalCount]="turnsTotal"
+      (pageChange)="turnsPage = $event; loadTurns()"></app-pagination>
+  </div>
+</div>
+
+<app-modal
+  [open]="pendingUserModalOpen"
+  title="Solicitar alta de usuario (Estado PENDIENTE)"
+  subtitle="El usuario quedará en estado PEN hasta que un Administrador apruebe su acceso."
+  (closed)="pendingUserModalOpen = false">
+  <form [formGroup]="pendingUserForm" (ngSubmit)="submitPendingUser()" novalidate class="space-y-4">
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div>
+        <label class="isp-label">Usuario</label>
+        <input type="text" formControlName="username" class="isp-input" placeholder="8-20 letras y números" maxlength="20" />
+        <p *ngIf="pendingUserForm.controls.username.touched && pendingUserForm.controls.username.invalid" class="mt-1 text-xs text-red-600 dark:text-red-400">
+          8-20 caracteres alfanuméricos con al menos 1 número.
+        </p>
+      </div>
+      <div>
+        <label class="isp-label">Rol</label>
+        <select formControlName="role" class="isp-input">
+          <option value="CAJERO">CAJERO</option>
+          <option value="GESTOR">GESTOR</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div>
+        <label class="isp-label">Identificación</label>
+        <input type="text" formControlName="identification" class="isp-input" placeholder="10 a 13 dígitos" maxlength="13" />
+        <p *ngIf="pendingUserForm.controls.identification.touched && pendingUserForm.controls.identification.invalid" class="mt-1 text-xs text-red-600 dark:text-red-400">
+          10 a 13 dígitos numéricos.
+        </p>
+      </div>
+      <div>
+        <label class="isp-label">Correo electrónico</label>
+        <input type="email" formControlName="email" class="isp-input" placeholder="correo@viamatica-isp.com" />
+        <p *ngIf="pendingUserForm.controls.email.touched && pendingUserForm.controls.email.invalid" class="mt-1 text-xs text-red-600 dark:text-red-400">
+          Correo inválido.
+        </p>
+      </div>
+    </div>
+
+    <div>
+      <label class="isp-label">Contraseña</label>
+      <input type="password" formControlName="password" class="isp-input" placeholder="8-30 car., 1 mayúscula y 1 número" />
+      <p *ngIf="pendingUserForm.controls.password.touched && pendingUserForm.controls.password.invalid" class="mt-1 text-xs text-red-600 dark:text-red-400">
+        8-30 caracteres con al menos 1 mayúscula y 1 número.
+      </p>
+    </div>
+
+    <div class="flex justify-end gap-2.5 pt-2">
+      <button type="button" (click)="pendingUserModalOpen = false" class="isp-btn-secondary">Cancelar</button>
+      <button type="submit" class="isp-btn-primary">Enviar para aprobación</button>
+    </div>
+  </form>
+</app-modal>
+
+<app-modal
+  [open]="newCashModalOpen"
+  title="Registrar nueva caja"
+  (closed)="newCashModalOpen = false">
+  <form [formGroup]="newCashForm" (ngSubmit)="submitNewCash()" class="space-y-4">
+    <div>
+      <label class="isp-label">Descripción de la caja</label>
+      <input type="text" formControlName="cashDescription" class="isp-input" placeholder="Ej. Caja Express 03" maxlength="50" />
+    </div>
+    <div class="flex justify-end gap-2.5">
+      <button type="button" (click)="newCashModalOpen = false" class="isp-btn-secondary">Cancelar</button>
+      <button type="submit" class="isp-btn-primary">Crear caja</button>
+    </div>
+  </form>
+</app-modal>

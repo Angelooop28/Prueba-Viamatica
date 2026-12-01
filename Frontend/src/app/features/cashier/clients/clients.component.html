@@ -1,0 +1,221 @@
+<div class="space-y-6">
+  <div class="isp-card p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+    <div>
+      <span class="isp-badge-blue">Cartera Comercial</span>
+      <h1 class="mt-2 text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+        Mantenimiento de Clientes
+      </h1>
+      <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
+        Registro único por identificación, validación estricta de teléfono/dirección y carga masiva.
+      </p>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2.5">
+      <button type="button" (click)="openBulkModal()" class="isp-btn-secondary">
+        Carga masiva (.xlsx / .csv)
+      </button>
+      <button type="button" (click)="openCreate()" class="isp-btn-primary">
+        + Nuevo cliente
+      </button>
+    </div>
+  </div>
+
+  <div class="isp-card p-4 grid grid-cols-1 sm:grid-cols-4 gap-3">
+    <div class="sm:col-span-3">
+      <label class="isp-label">Buscar por identificación, nombre, apellido o correo</label>
+      <input
+        type="text"
+        [formControl]="searchControl"
+        placeholder="Escriba para buscar con debounce de 300ms..."
+        class="isp-input" />
+    </div>
+    <div>
+      <label class="isp-label">Estado</label>
+      <select [(ngModel)]="statusFilter" (ngModelChange)="page = 1; loadClients()" class="isp-input">
+        <option value="">Todos</option>
+        <option value="true">Activos</option>
+        <option value="false">Inactivos</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="isp-card overflow-hidden">
+    <div class="overflow-x-auto">
+      <table class="min-w-full">
+        <thead>
+          <tr>
+            <th class="isp-th">Identificación</th>
+            <th class="isp-th">Cliente</th>
+            <th class="isp-th">Contacto</th>
+            <th class="isp-th">Dirección / Referencia</th>
+            <th class="isp-th">Estado</th>
+            <th class="isp-th text-right">Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngIf="clients.length === 0">
+            <td colspan="6" class="px-6 py-10 text-center text-sm text-slate-500 dark:text-slate-400">
+              No se encontraron clientes registrados.
+            </td>
+          </tr>
+          <tr *ngFor="let c of clients" class="hover:bg-slate-50/70 dark:hover:bg-slate-800/50">
+            <td class="isp-td font-mono font-semibold text-slate-900 dark:text-white">{{ c.identification }}</td>
+            <td class="isp-td">
+              <div class="font-medium text-slate-900 dark:text-white">{{ c.name }} {{ c.lastname }}</div>
+              <div class="text-xs text-slate-400">{{ c.activeContracts }} contrato(s) vigente(s)</div>
+            </td>
+            <td class="isp-td">
+              <div>{{ c.phoneNumber }}</div>
+              <div class="text-xs text-slate-500 dark:text-slate-400">{{ c.email }}</div>
+            </td>
+            <td class="isp-td max-w-xs">
+              <div class="truncate text-xs text-slate-700 dark:text-slate-200">{{ c.address }}</div>
+              <div class="truncate text-[11px] text-slate-400">Ref.: {{ c.referenceAddress }}</div>
+            </td>
+            <td class="isp-td">
+              <span [ngClass]="c.isActive ? 'isp-badge-green' : 'isp-badge-slate'">
+                {{ c.isActive ? 'Activo' : 'Inactivo' }}
+              </span>
+            </td>
+            <td class="isp-td text-right">
+              <div class="inline-flex flex-wrap justify-end gap-1.5">
+                <button type="button" (click)="openEdit(c)" class="isp-btn-secondary !px-2.5 !py-1 !text-xs">
+                  Editar
+                </button>
+                <button type="button" (click)="toggleStatus(c)" class="isp-btn-secondary !px-2.5 !py-1 !text-xs">
+                  {{ c.isActive ? 'Inactivar' : 'Activar' }}
+                </button>
+                <button type="button" (click)="remove(c)" class="isp-btn-danger !px-2.5 !py-1 !text-xs">
+                  Eliminar
+                </button>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <app-pagination
+      [page]="page"
+      [pageSize]="pageSize"
+      [totalCount]="totalCount"
+      (pageChange)="page = $event; loadClients()"></app-pagination>
+  </div>
+</div>
+
+<app-modal
+  [open]="clientModalOpen"
+  size="lg"
+  [title]="editingClient ? 'Editar cliente ' + editingClient.identification : 'Registrar nuevo cliente'"
+  (closed)="clientModalOpen = false">
+  <form [formGroup]="clientForm" (ngSubmit)="submitClient()" novalidate class="space-y-4">
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div>
+        <label class="isp-label">Identificación</label>
+        <input type="text" formControlName="identification" maxlength="13" class="isp-input" placeholder="10 a 13 dígitos" />
+        <p *ngIf="clientForm.controls.identification.touched && clientForm.controls.identification.invalid" class="mt-1 text-xs text-red-600">
+          10 a 13 dígitos numéricos.
+        </p>
+      </div>
+      <div>
+        <label class="isp-label">Nombres</label>
+        <input type="text" formControlName="name" class="isp-input" placeholder="Nombres" />
+        <p *ngIf="clientForm.controls.name.touched && clientForm.controls.name.invalid" class="mt-1 text-xs text-red-600">
+          Solo letras y espacios (2-100 car.).
+        </p>
+      </div>
+      <div>
+        <label class="isp-label">Apellidos</label>
+        <input type="text" formControlName="lastname" class="isp-input" placeholder="Apellidos" />
+        <p *ngIf="clientForm.controls.lastname.touched && clientForm.controls.lastname.invalid" class="mt-1 text-xs text-red-600">
+          Solo letras y espacios (2-100 car.).
+        </p>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div>
+        <label class="isp-label">Correo electrónico</label>
+        <input type="email" formControlName="email" class="isp-input" placeholder="cliente@dominio.com" />
+        <p *ngIf="clientForm.controls.email.touched && clientForm.controls.email.invalid" class="mt-1 text-xs text-red-600">
+          Correo electrónico inválido.
+        </p>
+      </div>
+      <div>
+        <label class="isp-label">Teléfono celular</label>
+        <input type="text" formControlName="phoneNumber" maxlength="15" class="isp-input" placeholder="09XXXXXXXX" />
+        <p *ngIf="clientForm.controls.phoneNumber.touched && clientForm.controls.phoneNumber.invalid" class="mt-1 text-xs text-red-600">
+          Mínimo 10 dígitos numéricos e iniciar con 09.
+        </p>
+      </div>
+    </div>
+
+    <div>
+      <label class="isp-label">Dirección (20 a 100 caracteres)</label>
+      <input type="text" formControlName="address" maxlength="100" class="isp-input" placeholder="Av. Principal, numeración e intersección" />
+      <p *ngIf="clientForm.controls.address.touched && clientForm.controls.address.invalid" class="mt-1 text-xs text-red-600">
+        La dirección debe tener entre 20 y 100 caracteres.
+      </p>
+    </div>
+
+    <div>
+      <label class="isp-label">Referencia de dirección (20 a 100 caracteres)</label>
+      <input type="text" formControlName="referenceAddress" maxlength="100" class="isp-input" placeholder="Detalle cercano para ubicación técnica" />
+      <p *ngIf="clientForm.controls.referenceAddress.touched && clientForm.controls.referenceAddress.invalid" class="mt-1 text-xs text-red-600">
+        La referencia debe tener entre 20 y 100 caracteres.
+      </p>
+    </div>
+
+    <div class="flex justify-end gap-2.5 pt-2">
+      <button type="button" (click)="clientModalOpen = false" class="isp-btn-secondary">Cancelar</button>
+      <button type="submit" class="isp-btn-primary">
+        {{ editingClient ? 'Guardar cambios' : 'Crear cliente' }}
+      </button>
+    </div>
+  </form>
+</app-modal>
+
+<app-modal
+  [open]="bulkModalOpen"
+  size="lg"
+  title="Carga masiva de clientes (.xlsx / .csv)"
+  subtitle="Columnas requeridas: name, lastname, identification, email, phone_number, address, reference_address."
+  (closed)="bulkModalOpen = false">
+  <div class="space-y-4">
+    <div class="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-slate-50 dark:bg-slate-900/60 p-4 border border-slate-200 dark:border-slate-700">
+      <div class="text-xs text-slate-600 dark:text-slate-300">
+        Descargue la plantilla Excel de clientes con ejemplos válidos.
+      </div>
+      <button type="button" (click)="downloadTemplate()" class="isp-btn-secondary !text-xs !py-1.5">
+        Descargar plantilla .xlsx
+      </button>
+    </div>
+
+    <div>
+      <label class="isp-label">Archivo (.xlsx o .csv)</label>
+      <input
+        type="file"
+        accept=".xlsx,.csv"
+        (change)="onFileSelected($event)"
+        class="isp-input file:mr-3 file:rounded-md file:border-0 file:bg-blue-600 file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-white" />
+    </div>
+
+    <div *ngIf="bulkResult as r" class="rounded-lg border border-slate-200 dark:border-slate-700 p-4 space-y-3">
+      <div class="flex flex-wrap gap-3 text-xs">
+        <span class="isp-badge-slate">Filas leídas: {{ r.totalRows }}</span>
+        <span class="isp-badge-green">Importados: {{ r.imported }}</span>
+        <span [ngClass]="r.failed > 0 ? 'isp-badge-red' : 'isp-badge-slate'">Con error: {{ r.failed }}</span>
+      </div>
+
+      <div *ngIf="r.errors.length > 0" class="max-h-44 overflow-y-auto space-y-1.5 text-xs">
+        <div *ngFor="let err of r.errors" class="rounded bg-red-50 dark:bg-red-950/40 px-3 py-2 text-red-700 dark:text-red-300">
+          <span class="font-semibold">Fila {{ err.row }}:</span> {{ err.messages.join(' | ') }}
+        </div>
+      </div>
+    </div>
+
+    <div class="flex justify-end gap-2.5 pt-2">
+      <button type="button" (click)="bulkModalOpen = false" class="isp-btn-secondary">Cerrar</button>
+      <button type="button" (click)="uploadBulk()" class="isp-btn-primary">Procesar archivo</button>
+    </div>
+  </div>
+</app-modal>

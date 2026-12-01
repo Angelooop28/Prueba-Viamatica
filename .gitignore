@@ -1,0 +1,19 @@
+# .NET
+**/bin/
+**/obj/
+**/logs/
+*.user
+*.suo
+.vs/
+
+# Node / Angular
+**/node_modules/
+**/dist/
+**/.angular/
+npm-debug.log*
+
+# Environment & OS
+.env
+.env.*
+.DS_Store
+Thumbs.db

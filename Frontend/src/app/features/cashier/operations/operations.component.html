@@ -1,0 +1,452 @@
+<div class="space-y-6">
+  <div class="isp-card p-6 space-y-5">
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div>
+        <span class="isp-badge-blue">Terminal de Cajero</span>
+        <h1 class="mt-2 text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+          Procesos de Caja, Turnos y Contratos
+        </h1>
+        <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
+          Apertura exclusiva por concurrencia atómica, atención de cola y ciclo comercial completo.
+        </p>
+      </div>
+      <div class="flex items-center gap-2.5">
+        <button type="button" (click)="refreshCashes()" class="isp-btn-secondary !text-xs">
+          Sincronizar estado
+        </button>
+        <button type="button" (click)="openHireModal()" [disabled]="!openCash" class="isp-btn-primary">
+          + Contratar servicio
+        </button>
+      </div>
+    </div>
+
+    <div *ngIf="myCashes.length === 0" class="rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50/70 dark:bg-amber-950/30 p-4 text-sm text-amber-800 dark:text-amber-300">
+      No tiene cajas asignadas actualmente. Solicite a un Gestor la asignación a una caja.
+    </div>
+
+    <div *ngIf="myCashes.length > 0" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div
+        *ngFor="let c of myCashes"
+        class="rounded-xl border p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 transition"
+        [ngClass]="c.isOpenByMe
+          ? 'border-emerald-500 bg-emerald-50/40 dark:bg-emerald-950/20'
+          : c.isOpenByOther
+            ? 'border-red-300 dark:border-red-800/70 bg-red-50/40 dark:bg-red-950/20'
+            : 'border-slate-200 dark:border-slate-700'">
+        <div>
+          <div class="flex items-center gap-2">
+            <h2 class="text-sm font-semibold text-slate-900 dark:text-white">{{ c.cashDescription }}</h2>
+            <span *ngIf="c.isOpenByMe" class="isp-badge-green">Abierta por usted</span>
+            <span *ngIf="c.isOpenByOther" class="isp-badge-red">Ocupada por {{ c.activeUsername }}</span>
+            <span *ngIf="!c.isOpenByMe && !c.isOpenByOther" class="isp-badge-slate">Cerrada / Disponible</span>
+          </div>
+          <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
+            <ng-container *ngIf="c.isOpenByOther">
+              Control de concurrencia activo: bloqueada mientras {{ c.activeUsername }} opera.
+            </ng-container>
+            <ng-container *ngIf="c.isOpenByMe">
+              Operación habilitada exclusivamente para su sesión.
+            </ng-container>
+            <ng-container *ngIf="!c.isOpenByMe && !c.isOpenByOther">
+              Lista para apertura inmediata.
+            </ng-container>
+          </p>
+        </div>
+
+        <div>
+          <button
+            *ngIf="!c.isOpenByMe"
+            type="button"
+            [disabled]="!c.active || openCash !== null"
+            (click)="openCashAction(c)"
+            class="isp-btn-primary !text-xs">
+            Abrir caja
+          </button>
+          <button
+            *ngIf="c.isOpenByMe"
+            type="button"
+            (click)="closeCashAction(c)"
+            class="isp-btn-danger !text-xs">
+            Cerrar caja
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+    <div class="lg:col-span-4 isp-card p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="text-base font-semibold text-slate-900 dark:text-white">Cola de turnos de hoy</h2>
+          <p class="text-xs text-slate-500 dark:text-slate-400">
+            {{ openCash ? openCash.cashDescription : 'Abra una caja para ver la cola' }}
+          </p>
+        </div>
+        <button
+          *ngIf="openCash"
+          type="button"
+          (click)="loadQueue()"
+          class="isp-btn-secondary !px-2.5 !py-1 !text-xs">
+          Refrescar
+        </button>
+      </div>
+
+      <div
+        *ngIf="activeTurn as active"
+        class="rounded-xl border border-blue-300 dark:border-blue-800 bg-blue-50/70 dark:bg-blue-950/40 p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-blue-700 dark:text-blue-300">
+            En atención actual
+          </span>
+          <span class="font-mono text-lg font-extrabold text-blue-700 dark:text-blue-300">{{ active.description }}</span>
+        </div>
+        <p class="text-xs text-slate-600 dark:text-slate-300">{{ active.attentionTypeDescription }}</p>
+        <textarea
+          rows="2"
+          [(ngModel)]="turnNotes"
+          placeholder="Notas de atención (opcional)..."
+          class="isp-input !text-xs"></textarea>
+        <div class="flex gap-2">
+          <button type="button" (click)="completeTurn(active)" class="isp-btn-success flex-1 !py-1.5 !text-xs">
+            Finalizar turno
+          </button>
+          <button type="button" (click)="cancelTurn(active)" class="isp-btn-danger !py-1.5 !px-3 !text-xs">
+            Cancelar
+          </button>
+        </div>
+      </div>
+
+      <div *ngIf="!openCash" class="py-8 text-center text-xs text-slate-400">
+        Caja cerrada.
+      </div>
+
+      <div *ngIf="openCash && queue.length === 0" class="py-8 text-center text-xs text-slate-400">
+        No hay turnos en espera para esta caja.
+      </div>
+
+      <div *ngIf="openCash && queue.length > 0" class="space-y-2">
+        <div
+          *ngFor="let t of queue"
+          class="flex items-center justify-between rounded-lg border border-slate-200 dark:border-slate-700 px-3.5 py-2.5">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="font-mono text-sm font-bold text-slate-900 dark:text-white">{{ t.description }}</span>
+              <span [ngClass]="t.statusId | statusBadge">{{ t.statusId | statusLabel }}</span>
+            </div>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400">{{ t.attentionTypeDescription }}</p>
+          </div>
+          <button
+            *ngIf="t.statusId === 'PEN'"
+            type="button"
+            [disabled]="activeTurn !== null"
+            (click)="startTurn(t)"
+            class="isp-btn-primary !px-3 !py-1 !text-xs">
+            Atender
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="lg:col-span-8 space-y-6">
+      <div class="isp-card p-5 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-end gap-3">
+          <div class="flex-1">
+            <label class="isp-label">Buscador rápido de cliente por identificación</label>
+            <input
+              type="text"
+              [formControl]="identificationSearch"
+              maxlength="13"
+              placeholder="Ingrese cédula o RUC (ej. 0918273645)..."
+              class="isp-input" />
+          </div>
+          <button type="button" (click)="manualSearch()" class="isp-btn-secondary">
+            Consultar cliente
+          </button>
+        </div>
+
+        <div *ngIf="currentClient as cl" class="rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 p-4 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+          <div>
+            <p class="text-slate-400 uppercase font-semibold text-[10px]">Titular</p>
+            <p class="mt-0.5 text-sm font-bold text-slate-900 dark:text-white">{{ cl.name }} {{ cl.lastname }}</p>
+            <p class="text-slate-500 dark:text-slate-400">ID: {{ cl.identification }}</p>
+          </div>
+          <div>
+            <p class="text-slate-400 uppercase font-semibold text-[10px]">Contacto</p>
+            <p class="mt-0.5 font-medium text-slate-800 dark:text-slate-200">{{ cl.phoneNumber }}</p>
+            <p class="truncate text-slate-500 dark:text-slate-400">{{ cl.email }}</p>
+          </div>
+          <div>
+            <p class="text-slate-400 uppercase font-semibold text-[10px]">Dirección</p>
+            <p class="mt-0.5 text-slate-700 dark:text-slate-200 line-clamp-2">{{ cl.address }}</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="isp-card overflow-hidden">
+        <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-700 px-5 py-4">
+          <div>
+            <h3 class="text-sm font-semibold text-slate-900 dark:text-white">Contratos del cliente</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400">
+              Pagos, cambio de velocidad (SUS -> REN conservando vigencia), forma de pago y cancelación.
+            </p>
+          </div>
+        </div>
+
+        <div *ngIf="!currentClient" class="px-6 py-10 text-center text-sm text-slate-500 dark:text-slate-400">
+          Busque un cliente por identificación o presione "+ Contratar servicio" para dar de alta cliente y contrato.
+        </div>
+
+        <div *ngIf="currentClient && clientContracts.length === 0" class="px-6 py-8 text-center text-sm text-slate-500 dark:text-slate-400">
+          El cliente no posee contratos registrados.
+        </div>
+
+        <div *ngIf="clientContracts.length > 0" class="overflow-x-auto">
+          <table class="min-w-full">
+            <thead>
+              <tr>
+                <th class="isp-th"># / Plan</th>
+                <th class="isp-th">Vigencia</th>
+                <th class="isp-th">Forma Pago</th>
+                <th class="isp-th">Estado</th>
+                <th class="isp-th text-right">Operaciones de Caja</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let ct of clientContracts">
+                <td class="isp-td">
+                  <div class="font-semibold text-slate-900 dark:text-white">
+                    #{{ ct.contractId }} · {{ ct.serviceName }}
+                  </div>
+                  <div class="text-xs text-slate-500 dark:text-slate-400">
+                    {{ ct.speedMbps }} Mbps · ${{ ct.price | number: '1.2-2' }}/mes · Pagado: ${{ ct.totalPaid | number: '1.2-2' }}
+                  </div>
+                </td>
+                <td class="isp-td text-xs">
+                  <div>Inicio: {{ ct.startDate | date: 'dd/MM/yyyy' }}</div>
+                  <div>Fin: {{ ct.endDate | date: 'dd/MM/yyyy' }}</div>
+                </td>
+                <td class="isp-td">{{ ct.paymentMethod }}</td>
+                <td class="isp-td">
+                  <span [ngClass]="ct.statusId | statusBadge">{{ ct.statusId }} · {{ ct.statusDescription }}</span>
+                </td>
+                <td class="isp-td text-right">
+                  <div *ngIf="isContractOperable(ct)" class="inline-flex flex-wrap justify-end gap-1.5">
+                    <button
+                      type="button"
+                      [disabled]="!openCash"
+                      (click)="openPaymentModal(ct)"
+                      class="isp-btn-success !px-2.5 !py-1 !text-xs">
+                      Pagar
+                    </button>
+                    <button
+                      type="button"
+                      [disabled]="!openCash"
+                      (click)="openChangeServiceModal(ct)"
+                      class="isp-btn-secondary !px-2.5 !py-1 !text-xs">
+                      Cambiar plan
+                    </button>
+                    <button
+                      type="button"
+                      [disabled]="!openCash"
+                      (click)="openChangeMethodModal(ct)"
+                      class="isp-btn-secondary !px-2.5 !py-1 !text-xs">
+                      Forma pago
+                    </button>
+                    <button
+                      type="button"
+                      [disabled]="!openCash"
+                      (click)="cancelContractAction(ct)"
+                      class="isp-btn-danger !px-2.5 !py-1 !text-xs">
+                      Cancelar
+                    </button>
+                  </div>
+                  <span *ngIf="!isContractOperable(ct)" class="text-xs text-slate-400">Histórico</span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div *ngIf="clientPayments.length > 0" class="isp-card overflow-hidden">
+        <div class="border-b border-slate-200 dark:border-slate-700 px-5 py-3.5">
+          <h3 class="text-sm font-semibold text-slate-900 dark:text-white">Últimos pagos registrados</h3>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="min-w-full">
+            <thead>
+              <tr>
+                <th class="isp-th">Recibo</th>
+                <th class="isp-th">Contrato / Servicio</th>
+                <th class="isp-th">Fecha</th>
+                <th class="isp-th text-right">Monto</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let p of clientPayments">
+                <td class="isp-td font-mono">#{{ p.paymentId }}</td>
+                <td class="isp-td">#{{ p.contractId }} · {{ p.serviceName }}</td>
+                <td class="isp-td">{{ p.paymentDate | date: 'dd/MM/yyyy HH:mm' }}</td>
+                <td class="isp-td text-right font-semibold text-emerald-600 dark:text-emerald-400">
+                  ${{ p.amount | number: '1.2-2' }}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<app-modal
+  [open]="hireModalOpen"
+  size="lg"
+  title="Contratar servicio de Internet"
+  subtitle="Registra o actualiza los datos personales del titular y activa el contrato en estado VIGENTE (VIG)."
+  (closed)="hireModalOpen = false">
+  <form [formGroup]="hireForm" (ngSubmit)="submitHire()" novalidate class="space-y-4">
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div>
+        <label class="isp-label">Identificación</label>
+        <input type="text" formControlName="identification" maxlength="13" class="isp-input" placeholder="10-13 dígitos" />
+        <p *ngIf="hireForm.controls.identification.touched && hireForm.controls.identification.invalid" class="mt-1 text-xs text-red-600">
+          10 a 13 dígitos numéricos.
+        </p>
+      </div>
+      <div>
+        <label class="isp-label">Nombres</label>
+        <input type="text" formControlName="name" class="isp-input" placeholder="Ej. María Fernanda" />
+        <p *ngIf="hireForm.controls.name.touched && hireForm.controls.name.invalid" class="mt-1 text-xs text-red-600">
+          Ingrese nombres válidos.
+        </p>
+      </div>
+      <div>
+        <label class="isp-label">Apellidos</label>
+        <input type="text" formControlName="lastname" class="isp-input" placeholder="Ej. Gómez Vera" />
+        <p *ngIf="hireForm.controls.lastname.touched && hireForm.controls.lastname.invalid" class="mt-1 text-xs text-red-600">
+          Ingrese apellidos válidos.
+        </p>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div>
+        <label class="isp-label">Correo electrónico</label>
+        <input type="email" formControlName="email" class="isp-input" placeholder="cliente@correo.com" />
+        <p *ngIf="hireForm.controls.email.touched && hireForm.controls.email.invalid" class="mt-1 text-xs text-red-600">
+          Correo inválido.
+        </p>
+      </div>
+      <div>
+        <label class="isp-label">Teléfono móvil</label>
+        <input type="text" formControlName="phoneNumber" maxlength="15" class="isp-input" placeholder="Inicia con 09 (mín. 10 dígitos)" />
+        <p *ngIf="hireForm.controls.phoneNumber.touched && hireForm.controls.phoneNumber.invalid" class="mt-1 text-xs text-red-600">
+          Solo números, mínimo 10 dígitos e iniciar con 09.
+        </p>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div>
+        <label class="isp-label">Dirección domiciliaria (20-100 car.)</label>
+        <input type="text" formControlName="address" maxlength="100" class="isp-input" placeholder="Calle principal, numeración y secundaria" />
+        <p *ngIf="hireForm.controls.address.touched && hireForm.controls.address.invalid" class="mt-1 text-xs text-red-600">
+          Entre 20 y 100 caracteres.
+        </p>
+      </div>
+      <div>
+        <label class="isp-label">Referencia de ubicación (20-100 car.)</label>
+        <input type="text" formControlName="referenceAddress" maxlength="100" class="isp-input" placeholder="Color de fachada o punto cercano reconocible" />
+        <p *ngIf="hireForm.controls.referenceAddress.touched && hireForm.controls.referenceAddress.invalid" class="mt-1 text-xs text-red-600">
+          Entre 20 y 100 caracteres.
+        </p>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-slate-200 dark:border-slate-700">
+      <div>
+        <label class="isp-label">Plan de Internet</label>
+        <select formControlName="serviceId" class="isp-input">
+          <option *ngFor="let s of services" [ngValue]="s.serviceId">
+            {{ s.serviceName }} ({{ s.speedMbps }} Mbps · ${{ s.price | number: '1.2-2' }})
+          </option>
+        </select>
+      </div>
+      <div>
+        <label class="isp-label">Forma de pago</label>
+        <select formControlName="methodPaymentId" class="isp-input">
+          <option *ngFor="let m of paymentMethods" [ngValue]="m.methodPaymentId">{{ m.description }}</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="flex justify-end gap-2.5 pt-2">
+      <button type="button" (click)="hireModalOpen = false" class="isp-btn-secondary">Cancelar</button>
+      <button type="submit" class="isp-btn-primary">Activar contrato VIG</button>
+    </div>
+  </form>
+</app-modal>
+
+<app-modal
+  [open]="paymentModalOpen"
+  title="Registrar pago de contrato"
+  [subtitle]="selectedContract ? 'Contrato #' + selectedContract.contractId + ' · ' + selectedContract.serviceName : ''"
+  (closed)="paymentModalOpen = false">
+  <form [formGroup]="paymentForm" (ngSubmit)="submitPayment()" class="space-y-4">
+    <div>
+      <label class="isp-label">Monto a cobrar (USD)</label>
+      <input type="number" step="0.01" formControlName="amount" class="isp-input" />
+    </div>
+    <div class="flex justify-end gap-2.5">
+      <button type="button" (click)="paymentModalOpen = false" class="isp-btn-secondary">Cancelar</button>
+      <button type="submit" class="isp-btn-success">Confirmar pago</button>
+    </div>
+  </form>
+</app-modal>
+
+<app-modal
+  [open]="changeServiceModalOpen"
+  title="Cambio de plan (Mayor o menor velocidad)"
+  subtitle="El contrato actual pasará a SUS (Sustituido) y se creará uno nuevo en REN (Renovación) conservando la fecha fin original."
+  (closed)="changeServiceModalOpen = false">
+  <form [formGroup]="changeServiceForm" (ngSubmit)="submitChangeService()" class="space-y-4">
+    <div *ngIf="selectedContract as sc" class="rounded-lg bg-slate-50 dark:bg-slate-900 p-3 text-xs space-y-1">
+      <div>Plan actual: <span class="font-semibold">{{ sc.serviceName }} ({{ sc.speedMbps }} Mbps)</span></div>
+      <div>Fecha fin que se mantendrá intacta: <span class="font-semibold">{{ sc.endDate | date: 'dd/MM/yyyy' }}</span></div>
+    </div>
+
+    <div>
+      <label class="isp-label">Nuevo plan de Internet</label>
+      <select formControlName="serviceId" class="isp-input">
+        <option *ngFor="let s of availableUpgradeDowngradeServices()" [ngValue]="s.serviceId">
+          {{ s.serviceName }} ({{ s.speedMbps }} Mbps · ${{ s.price | number: '1.2-2' }})
+        </option>
+      </select>
+    </div>
+
+    <div class="flex justify-end gap-2.5">
+      <button type="button" (click)="changeServiceModalOpen = false" class="isp-btn-secondary">Cancelar</button>
+      <button type="submit" class="isp-btn-primary">Aplicar renovación (REN)</button>
+    </div>
+  </form>
+</app-modal>
+
+<app-modal
+  [open]="changeMethodModalOpen"
+  title="Cambiar forma de pago"
+  (closed)="changeMethodModalOpen = false">
+  <form [formGroup]="changeMethodForm" (ngSubmit)="submitChangeMethod()" class="space-y-4">
+    <div>
+      <label class="isp-label">Nueva forma de pago</label>
+      <select formControlName="methodPaymentId" class="isp-input">
+        <option *ngFor="let m of paymentMethods" [ngValue]="m.methodPaymentId">{{ m.description }}</option>
+      </select>
+    </div>
+    <div class="flex justify-end gap-2.5">
+      <button type="button" (click)="changeMethodModalOpen = false" class="isp-btn-secondary">Cancelar</button>
+      <button type="submit" class="isp-btn-primary">Actualizar</button>
+    </div>
+  </form>
+</app-modal>

@@ -1,0 +1,250 @@
+<div class="space-y-6">
+  <div class="isp-card p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+    <div>
+      <span class="isp-badge-blue">Administración</span>
+      <h1 class="mt-2 text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+        Gestión de Usuarios y Aprobaciones
+      </h1>
+      <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
+        Alta directa de gestores y cajeros en estado Activo, aprobación de pendientes y carga masiva.
+      </p>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2.5">
+      <button type="button" (click)="openBulkModal()" class="isp-btn-secondary">
+        Carga masiva (.xlsx / .csv)
+      </button>
+      <button type="button" (click)="openCreate()" class="isp-btn-primary">
+        + Nuevo usuario
+      </button>
+    </div>
+  </div>
+
+  <div class="isp-card p-4 grid grid-cols-1 sm:grid-cols-4 gap-3">
+    <div class="sm:col-span-2">
+      <label class="isp-label">Buscar usuario / correo / identificación</label>
+      <input
+        type="text"
+        [formControl]="searchControl"
+        placeholder="Escriba para filtrar (300ms)..."
+        class="isp-input" />
+    </div>
+    <div>
+      <label class="isp-label">Rol</label>
+      <select [(ngModel)]="roleFilter" (ngModelChange)="onFilterChange()" class="isp-input">
+        <option value="">Todos los roles</option>
+        <option value="GESTOR">GESTOR</option>
+        <option value="CAJERO">CAJERO</option>
+      </select>
+    </div>
+    <div>
+      <label class="isp-label">Estado</label>
+      <select [(ngModel)]="statusFilter" (ngModelChange)="onFilterChange()" class="isp-input">
+        <option value="">Todos los estados</option>
+        <option value="ACT">Activo (ACT)</option>
+        <option value="PEN">Pendiente (PEN)</option>
+        <option value="BLO">Bloqueado (BLO)</option>
+        <option value="INA">Inactivo (INA)</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="isp-card overflow-hidden">
+    <div class="overflow-x-auto">
+      <table class="min-w-full">
+        <thead>
+          <tr>
+            <th class="isp-th">Usuario</th>
+            <th class="isp-th">Rol</th>
+            <th class="isp-th">Identificación / Correo</th>
+            <th class="isp-th">Estado</th>
+            <th class="isp-th">Trazabilidad</th>
+            <th class="isp-th text-right">Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngIf="users.length === 0">
+            <td colspan="6" class="px-6 py-10 text-center text-sm text-slate-500 dark:text-slate-400">
+              No se encontraron usuarios con los criterios seleccionados.
+            </td>
+          </tr>
+          <tr *ngFor="let u of users" class="hover:bg-slate-50/70 dark:hover:bg-slate-800/50">
+            <td class="isp-td">
+              <div class="font-semibold text-slate-900 dark:text-white">{{ u.username }}</div>
+              <div class="text-xs text-slate-400">
+                {{ u.isSessionActive ? 'Sesión activa' : 'Sin sesión' }}
+                <span *ngIf="u.cashes.length"> · {{ u.cashes.join(', ') }}</span>
+              </div>
+            </td>
+            <td class="isp-td">
+              <span class="isp-badge-blue">{{ u.role }}</span>
+            </td>
+            <td class="isp-td">
+              <div class="font-medium">{{ u.identification }}</div>
+              <div class="text-xs text-slate-500 dark:text-slate-400">{{ u.email }}</div>
+            </td>
+            <td class="isp-td">
+              <span [ngClass]="u.statusId | statusBadge">{{ u.statusId | statusLabel }}</span>
+              <span *ngIf="u.failedAttempts > 0" class="block text-[11px] text-red-500 mt-0.5">
+                Intentos fallidos: {{ u.failedAttempts }}
+              </span>
+            </td>
+            <td class="isp-td text-xs text-slate-500 dark:text-slate-400">
+              <div>Alta: {{ u.createdBy || 'Sistema' }} ({{ u.creationDate | date: 'dd/MM/yy' }})</div>
+              <div *ngIf="u.approvedBy">Aprobado: {{ u.approvedBy }}</div>
+            </td>
+            <td class="isp-td text-right">
+              <div class="inline-flex flex-wrap justify-end gap-1.5">
+                <button
+                  *ngIf="u.statusId === 'PEN'"
+                  type="button"
+                  (click)="approve(u)"
+                  class="isp-btn-success !px-2.5 !py-1 !text-xs">
+                  Aprobar
+                </button>
+                <button
+                  *ngIf="u.statusId === 'BLO' || u.statusId === 'INA'"
+                  type="button"
+                  (click)="changeStatus(u, 'ACT')"
+                  class="isp-btn-success !px-2.5 !py-1 !text-xs">
+                  Activar
+                </button>
+                <button
+                  *ngIf="u.statusId === 'ACT'"
+                  type="button"
+                  (click)="changeStatus(u, 'INA')"
+                  class="isp-btn-secondary !px-2.5 !py-1 !text-xs">
+                  Inactivar
+                </button>
+                <button
+                  type="button"
+                  (click)="openEdit(u)"
+                  class="isp-btn-secondary !px-2.5 !py-1 !text-xs">
+                  Editar
+                </button>
+                <button
+                  type="button"
+                  (click)="remove(u)"
+                  class="isp-btn-danger !px-2.5 !py-1 !text-xs">
+                  Eliminar
+                </button>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <app-pagination
+      [page]="page"
+      [pageSize]="pageSize"
+      [totalCount]="totalCount"
+      (pageChange)="onPageChange($event)"></app-pagination>
+  </div>
+</div>
+
+<app-modal
+  [open]="userModalOpen"
+  [title]="editingUser ? 'Editar usuario ' + editingUser.username : 'Registrar nuevo usuario'"
+  subtitle="Los usuarios creados por el Administrador quedan habilitados inmediatamente en estado ACTIVO."
+  (closed)="userModalOpen = false">
+  <form [formGroup]="userForm" (ngSubmit)="submitUser()" novalidate class="space-y-4">
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div>
+        <label class="isp-label">Nombre de usuario</label>
+        <input type="text" formControlName="username" class="isp-input" placeholder="8-20 alfanum., mín. 1 número" maxlength="20" />
+        <p *ngIf="userForm.controls.username.touched && userForm.controls.username.invalid" class="mt-1 text-xs text-red-600 dark:text-red-400">
+          8-20 caracteres, solo letras y al menos 1 número (sin símbolos).
+        </p>
+      </div>
+
+      <div>
+        <label class="isp-label">Rol</label>
+        <select formControlName="role" class="isp-input">
+          <option value="CAJERO">CAJERO</option>
+          <option value="GESTOR">GESTOR</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div>
+        <label class="isp-label">Identificación</label>
+        <input type="text" formControlName="identification" class="isp-input" placeholder="10 a 13 dígitos" maxlength="13" />
+        <p *ngIf="userForm.controls.identification.touched && userForm.controls.identification.invalid" class="mt-1 text-xs text-red-600 dark:text-red-400">
+          Debe tener entre 10 y 13 dígitos numéricos.
+        </p>
+      </div>
+
+      <div>
+        <label class="isp-label">Correo electrónico</label>
+        <input type="email" formControlName="email" class="isp-input" placeholder="operador@viamatica-isp.com" />
+        <p *ngIf="userForm.controls.email.touched && userForm.controls.email.invalid" class="mt-1 text-xs text-red-600 dark:text-red-400">
+          Correo electrónico inválido.
+        </p>
+      </div>
+    </div>
+
+    <div>
+      <label class="isp-label">
+        {{ editingUser ? 'Nueva contraseña (dejar vacío para mantener la actual)' : 'Contraseña inicial' }}
+      </label>
+      <input type="password" formControlName="password" class="isp-input" placeholder="8-30 car., al menos 1 mayúscula y 1 número" />
+      <p *ngIf="userForm.controls.password.touched && userForm.controls.password.invalid" class="mt-1 text-xs text-red-600 dark:text-red-400">
+        8-30 caracteres con al menos 1 mayúscula y 1 número.
+      </p>
+    </div>
+
+    <div class="flex justify-end gap-2.5 pt-2">
+      <button type="button" (click)="userModalOpen = false" class="isp-btn-secondary">Cancelar</button>
+      <button type="submit" class="isp-btn-primary">
+        {{ editingUser ? 'Guardar cambios' : 'Crear usuario' }}
+      </button>
+    </div>
+  </form>
+</app-modal>
+
+<app-modal
+  [open]="bulkModalOpen"
+  size="lg"
+  title="Carga masiva de usuarios (.xlsx / .csv)"
+  subtitle="Columnas requeridas: username, email, identification, password, role (GESTOR o CAJERO)."
+  (closed)="bulkModalOpen = false">
+  <div class="space-y-4">
+    <div class="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-slate-50 dark:bg-slate-900/60 p-4 border border-slate-200 dark:border-slate-700">
+      <div class="text-xs text-slate-600 dark:text-slate-300">
+        Descargue la plantilla oficial Excel con ejemplos listos para completar.
+      </div>
+      <button type="button" (click)="downloadTemplate()" class="isp-btn-secondary !text-xs !py-1.5">
+        Descargar plantilla .xlsx
+      </button>
+    </div>
+
+    <div>
+      <label class="isp-label">Seleccionar archivo</label>
+      <input
+        type="file"
+        accept=".xlsx,.csv"
+        (change)="onFileSelected($event)"
+        class="isp-input file:mr-3 file:rounded-md file:border-0 file:bg-blue-600 file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-white" />
+    </div>
+
+    <div *ngIf="bulkResult as r" class="rounded-lg border border-slate-200 dark:border-slate-700 p-4 space-y-3">
+      <div class="flex flex-wrap gap-3 text-xs">
+        <span class="isp-badge-slate">Filas leídas: {{ r.totalRows }}</span>
+        <span class="isp-badge-green">Importados: {{ r.imported }}</span>
+        <span [ngClass]="r.failed > 0 ? 'isp-badge-red' : 'isp-badge-slate'">Con error: {{ r.failed }}</span>
+      </div>
+
+      <div *ngIf="r.errors.length > 0" class="max-h-44 overflow-y-auto space-y-1.5 text-xs">
+        <div *ngFor="let err of r.errors" class="rounded bg-red-50 dark:bg-red-950/40 px-3 py-2 text-red-700 dark:text-red-300">
+          <span class="font-semibold">Fila {{ err.row }}:</span> {{ err.messages.join(' | ') }}
+        </div>
+      </div>
+    </div>
+
+    <div class="flex justify-end gap-2.5 pt-2">
+      <button type="button" (click)="bulkModalOpen = false" class="isp-btn-secondary">Cerrar</button>
+      <button type="button" (click)="uploadBulk()" class="isp-btn-primary">Procesar archivo</button>
+    </div>
+  </div>
+</app-modal>

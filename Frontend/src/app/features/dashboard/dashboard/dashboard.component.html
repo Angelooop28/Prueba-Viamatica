@@ -1,0 +1,192 @@
+<div class="space-y-6">
+  <div class="isp-card p-6 flex flex-col lg:flex-row lg:items-end lg:justify-between gap-5">
+    <div>
+      <span class="isp-badge-blue">Solo Administrador</span>
+      <h1 class="mt-2 text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+        Dashboard Analítico de Operaciones
+      </h1>
+      <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
+        Métricas consolidadas de usuarios, sesiones, cajas, cajeros y gestores por período.
+      </p>
+    </div>
+
+    <form [formGroup]="filterForm" (ngSubmit)="applyFilter()" class="flex flex-wrap items-end gap-3">
+      <div>
+        <label class="isp-label">Desde</label>
+        <input type="date" formControlName="startDate" class="isp-input !w-auto" />
+      </div>
+      <div>
+        <label class="isp-label">Hasta</label>
+        <input type="date" formControlName="endDate" class="isp-input !w-auto" />
+      </div>
+      <button type="submit" class="isp-btn-primary">Filtrar</button>
+      <div class="flex items-center gap-1.5">
+        <button type="button" (click)="setQuickRange(1)" class="isp-btn-secondary !px-2.5 !py-2 !text-xs">Hoy</button>
+        <button type="button" (click)="setQuickRange(7)" class="isp-btn-secondary !px-2.5 !py-2 !text-xs">7d</button>
+        <button type="button" (click)="setQuickRange(30)" class="isp-btn-secondary !px-2.5 !py-2 !text-xs">30d</button>
+      </div>
+    </form>
+  </div>
+
+  <ng-container *ngIf="metrics as m">
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="isp-card p-5">
+        <p class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Sesión activa / inactiva</p>
+        <p class="mt-2 text-2xl font-bold text-slate-900 dark:text-white">
+          {{ m.users.sessionActive }} <span class="text-sm font-normal text-slate-400">/ {{ m.users.sessionInactive }}</span>
+        </p>
+        <p class="mt-1 text-xs text-emerald-600 dark:text-emerald-400">
+          {{ m.users.total }} usuarios registrados
+        </p>
+      </div>
+
+      <div class="isp-card p-5">
+        <p class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Bloqueados / Pendientes</p>
+        <p class="mt-2 text-2xl font-bold text-slate-900 dark:text-white">
+          <span class="text-red-600 dark:text-red-400">{{ m.users.blocked }}</span>
+          <span class="text-slate-400 text-lg mx-1">/</span>
+          <span class="text-amber-600 dark:text-amber-400">{{ m.users.pending }}</span>
+        </p>
+        <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
+          {{ m.users.createdInRange }} altas en el rango filtrado
+        </p>
+      </div>
+
+      <div class="isp-card p-5">
+        <p class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Turnos atendidos</p>
+        <p class="mt-2 text-2xl font-bold text-slate-900 dark:text-white">
+          {{ m.totals.turnsAttended }} <span class="text-sm font-normal text-slate-400">/ {{ m.totals.turnsTotal }}</span>
+        </p>
+        <p class="mt-1 text-xs text-blue-600 dark:text-blue-400">
+          {{ m.totals.contractsCreated }} contratos activados
+        </p>
+      </div>
+
+      <div class="isp-card p-5">
+        <p class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Recaudación en rango</p>
+        <p class="mt-2 text-2xl font-bold text-emerald-600 dark:text-emerald-400">
+          ${{ m.totals.paymentsAmount | number: '1.2-2' }}
+        </p>
+        <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
+          Pagos procesados por caja
+        </p>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+      <div class="isp-card p-5 flex flex-col">
+        <h2 class="text-sm font-semibold text-slate-900 dark:text-white">Distribución de usuarios por estado</h2>
+        <p class="text-xs text-slate-500 dark:text-slate-400 mb-4">Activos, inactivos, pendientes y bloqueados</p>
+        <div class="relative h-64 flex-1">
+          <canvas #usersChart></canvas>
+        </div>
+      </div>
+
+      <div class="isp-card p-5 flex flex-col">
+        <h2 class="text-sm font-semibold text-slate-900 dark:text-white">Actividad por cajas</h2>
+        <p class="text-xs text-slate-500 dark:text-slate-400 mb-4">Turnos emitidos vs atendidos por punto</p>
+        <div class="relative h-64 flex-1">
+          <canvas #cashesChart></canvas>
+        </div>
+      </div>
+
+      <div class="isp-card p-5 flex flex-col">
+        <h2 class="text-sm font-semibold text-slate-900 dark:text-white">Evolución diaria de turnos</h2>
+        <p class="text-xs text-slate-500 dark:text-slate-400 mb-4">Tendencia en el período consultado</p>
+        <div class="relative h-64 flex-1">
+          <canvas #dailyChart></canvas>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+      <div class="isp-card overflow-hidden">
+        <div class="border-b border-slate-200 dark:border-slate-700 px-5 py-3.5">
+          <h3 class="text-sm font-semibold text-slate-900 dark:text-white">Estado de Cajas</h3>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="min-w-full">
+            <thead>
+              <tr>
+                <th class="isp-th">Caja</th>
+                <th class="isp-th">Operador actual</th>
+                <th class="isp-th text-right">Atendidos</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let c of m.cashes">
+                <td class="isp-td font-medium">
+                  {{ c.description }}
+                  <span class="block text-[11px] text-slate-400">{{ c.assignedCashiers }}/2 cajeros</span>
+                </td>
+                <td class="isp-td">
+                  <span *ngIf="c.isOpen" class="isp-badge-green">{{ c.activeUsername }}</span>
+                  <span *ngIf="!c.isOpen" class="isp-badge-slate">Cerrada</span>
+                </td>
+                <td class="isp-td text-right font-semibold">{{ c.turnsAttended }} / {{ c.turnsTotal }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="isp-card overflow-hidden">
+        <div class="border-b border-slate-200 dark:border-slate-700 px-5 py-3.5">
+          <h3 class="text-sm font-semibold text-slate-900 dark:text-white">Rendimiento de Cajeros</h3>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="min-w-full">
+            <thead>
+              <tr>
+                <th class="isp-th">Cajero</th>
+                <th class="isp-th">Sesión</th>
+                <th class="isp-th text-right">Atendidos</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let ca of m.cashiers">
+                <td class="isp-td font-medium">
+                  {{ ca.username }}
+                  <span class="block text-[11px] text-slate-400">{{ ca.cashes || 'Sin caja' }}</span>
+                </td>
+                <td class="isp-td">
+                  <span [ngClass]="ca.isSessionActive ? 'isp-badge-green' : 'isp-badge-slate'">
+                    {{ ca.isSessionActive ? 'En línea' : 'Inactiva' }}
+                  </span>
+                </td>
+                <td class="isp-td text-right font-semibold">{{ ca.turnsAttended }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="isp-card overflow-hidden">
+        <div class="border-b border-slate-200 dark:border-slate-700 px-5 py-3.5">
+          <h3 class="text-sm font-semibold text-slate-900 dark:text-white">Actividad de Gestores</h3>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="min-w-full">
+            <thead>
+              <tr>
+                <th class="isp-th">Gestor</th>
+                <th class="isp-th text-right">Turnos</th>
+                <th class="isp-th text-right">Altas</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let g of m.gestores">
+                <td class="isp-td font-medium">
+                  {{ g.username }}
+                  <span class="ml-1.5" [ngClass]="g.statusId | statusBadge">{{ g.statusId | statusLabel }}</span>
+                </td>
+                <td class="isp-td text-right font-semibold">{{ g.turnsCreated }}</td>
+                <td class="isp-td text-right font-semibold">{{ g.usersCreated }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </ng-container>
+</div>
